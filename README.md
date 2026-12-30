@@ -146,6 +146,17 @@ The first start asks whether you want it, and says what else to do. To turn it o
 The iPhone's own map is there whatever is open in CarPlay, and the choice is kept. If CarPlay falls behind beside it, the map goes away until
 the iPhone connects again. To turn it off, unplug the iPhone and choose **Off**. There is no map with the car's CarPlay program `0F5D5C05`.
 
+**With a wireless adapter** (new after 0.6.16): the head unit now also says which of its two screens is the driver display, as an adapter may need that to
+tell them apart. It has been tried in cars with an **IHU 3.2 only**:
+
+| Adapter | Map on the driver display |
+|---|---|
+| Carlinkit Mini Ultra 3, firmware 26060818.7115.2 | works, in an XC60 of 2019 |
+| Ottocast Mini Cube 3.0 | works, as another owner told us |
+| XUDA 2025 | does not work: leave the map **Off** with it |
+
+By cable the map works as before. Nobody has tried this with an IHU 3.0 or 3.1 yet. If CarPlay hardly loads with your adapter, unplug it and choose **Off**.
+
 Good to know:
 
 * The tile shows the lower two thirds of the full view: the dock, and in a map the car and the time of arrival. The next turn is at
