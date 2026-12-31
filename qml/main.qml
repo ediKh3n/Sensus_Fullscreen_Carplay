@@ -31,11 +31,16 @@ Item {
     property int dim: 0                           // the iPhone's map on the driver display: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 it is asked, 4 it sends none, 5 there; below 0: why not (DIM_ in carplay_core.h)
     property int dimRate: 0                       // pictures a second that were chosen, 0: never
     property int dimChip: 0                       // 1: the car's video chip decodes the map, 0: the processor
+    property int mapShow: 0                       // what the map shows: 0 the map and the next turn, 1 the map, 2 the next turn (LOOK_ in carplay_core.h)
+    property int mapCard: 0                       // where the next turn is on the map: 0 top, 1 left, 2 right, 3 the iPhone decides
+    property int mapArrival: 0                    // 1: without the time of arrival
+    property int mapZoom: 0                       // steps closer, or below 0 further away
+    property int mapSize: 0                       // the border around the turns: 0 as ever, 1 thinner, 2 thinnest. The iPhone draws all it writes there smaller with it
     property int route: 0                         // who guides a route: 0 nobody, 1 the iPhone, 2 the car's own navigation, which ends the iPhone's
     property int pinch: 0                         // two fingers on CarPlay: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 on; -1: not on this unit, -2: not with this iPhone (PINCH_ in carplay_core.h)
     property int lent: 0                          // 1: the reversing camera, a call or a dark screen has the screen, 2: for three seconds after that
     signal fullScreenAsked()
-    signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 0 ends it; 3: a finger comes down on it; 4: the map on the driver display, 30 or 60 a second, 0 off; 5: 1 the video chip decodes it, 0 the processor; 6: 2 or 1 fingers
+    signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 0 ends it; 3: a finger comes down on it; 4: the map on the driver display, 30 or 60 a second, 0 off; 5: 1 the video chip decodes it, 0 the processor; 6: 2 or 1 fingers; 7 to 11: mapShow to mapSize
     property bool large: size === 1 || size === 2 // what is wanted
     property bool full: layoutState === 4
     property bool shown: layoutState === 3 || layoutState === 4      // not by way of `full`, which may be a moment behind
@@ -137,6 +142,8 @@ Item {
     }
 
     // what can be chosen: in full view, while CarPlay is not on the screen
+    property bool looking: false                  // the page for what the map shows is open
+    onChoicesChanged: if (!choices) looking = false
     property bool choices: full && !showing && !setup && car > 0 && live !== 1 && live !== 3 && !goLive.running && !asked.running
 
     Rectangle {
@@ -150,7 +157,7 @@ Item {
 
         Column {
             id: middle
-            visible: !plane.showing && !(plane.setup && plane.full)
+            visible: !plane.showing && !(plane.setup && plane.full) && !plane.looking
             anchors.centerIn: parent; anchors.verticalCenterOffset: (plane.freeY - plane.safeY) / 2 - (plane.choices ? choice.height / 2 + 18 : 0)
             width: parent.width - 72
             spacing: 32
@@ -203,7 +210,7 @@ Item {
 
         Column {
             id: choice
-            visible: plane.choices
+            visible: plane.choices && !plane.looking
             x: 36; width: parent.width - 72
             anchors.bottom: parent.bottom; anchors.bottomMargin: 36
             spacing: 24
@@ -214,6 +221,13 @@ Item {
                 on: plane.dim > 0 || plane.dim < -3
                 onChosen: if (yes) plane.dimBest(); else plane.dimOff()
             }
+            Key {
+                objectName: "toLook"
+                visible: plane.dim > 0
+                width: parent.width; height: 72; size: 28
+                label: "What the map shows"
+                onTapped: plane.looking = true
+            }
             Choice {
                 objectName: "pinchPart"
                 width: parent.width
@@ -221,6 +235,40 @@ Item {
                 on: plane.pinch > 0 || plane.pinch === -2
                 onChosen: plane.command(6, yes ? 2 : 1)
             }
+        }
+
+        Column {
+            objectName: "look"
+            visible: plane.choices && plane.looking
+            anchors.centerIn: parent
+            width: parent.width - 72
+            spacing: 24
+            Pick { width: parent.width; name: "show"; label: "On the driver display"; names: ["Map and turns", "Map only", "Turns only"]; now: plane.mapShow; onChosen: plane.command(7, which) }
+            Pick { width: parent.width; name: "card"; visible: plane.mapShow === 0; label: "Next turn"; names: ["Top", "Left", "Right", "Automatic"]; now: plane.mapCard; onChosen: plane.command(8, which) }
+            Pick { width: parent.width; name: "border"; label: "Border around the turns and text"; names: ["Normal", "Thinner", "Thinnest"]; now: plane.mapSize; onChosen: plane.command(11, which) }
+            Row {
+                width: parent.width
+                spacing: 24
+                Pick { width: (parent.width - 24) / 2; name: "arrival"; label: "Time of arrival"; names: ["Show", "Hide"]; now: plane.mapArrival; onChosen: plane.command(9, which) }
+                Column {
+                    visible: plane.mapShow !== 2
+                    width: (parent.width - 24) / 2
+                    spacing: 8
+                    Text { text: "Zoom"; color: T.text; font.pixelSize: 28 }
+                    Item {
+                        width: parent.width; height: 72
+                        Key { objectName: "further"; width: 100; height: 72; label: "\u2212"; on: plane.mapZoom > -5; onTapped: if (on) plane.command(10, plane.mapZoom - 1) }
+                        Text {
+                            objectName: "zoomSays"
+                            anchors.centerIn: parent; color: T.text; font.pixelSize: 32
+                            text: plane.mapZoom > 0 ? "+" + plane.mapZoom : plane.mapZoom < 0 ? "\u2212" + -plane.mapZoom : "0"
+                        }
+                        Key { objectName: "closer"; width: 100; height: 72; anchors.right: parent.right; label: "+"; on: plane.mapZoom < 5; onTapped: if (on) plane.command(10, plane.mapZoom + 1) }
+                    }
+                }
+            }
+            Text { width: parent.width; text: "A thinner border makes the turns and their text smaller too, from the next time the iPhone connects. Made for Apple Maps. Google Maps may ignore all but the zoom, Waze has no zoom."; color: T.text2; font.pixelSize: 24; wrapMode: Text.WordWrap }
+            Key { objectName: "lookDone"; width: parent.width; height: 96; size: 32; label: "Done"; onTapped: plane.looking = false }
         }
 
         Key {                                      // the way there from the home screen, where there is no room for it
