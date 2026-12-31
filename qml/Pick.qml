@@ -9,8 +9,8 @@ Column {
     property variant names: []
     property int now: 0
     signal chosen(int which)
-    spacing: 8
-    Text { text: pick.label; color: T.text; font.pixelSize: 28 }
+    spacing: 4
+    Text { text: pick.label; color: T.text; font.pixelSize: 26 }
     Row {
         spacing: 12
         Repeater {
