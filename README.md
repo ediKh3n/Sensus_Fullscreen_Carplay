@@ -143,8 +143,8 @@ The first start asks whether you want it, and says what else to do. To turn it o
    Start no route in the car's own navigation: only one can guide, so that ends the iPhone's route.
 4. Connect the iPhone.
 
-The iPhone's own map is there whatever is open in CarPlay, and the choice is kept. If CarPlay falls behind beside it, the map goes away until
-the iPhone connects again. To turn it off, unplug the iPhone and choose **Off**. From 0.6.18 on it is there with the car's CarPlay program `0F5D5C05` too; that has not been tried in a car yet.
+The iPhone's own map is there whatever is open in CarPlay, and the choice is kept. If CarPlay falls behind, the map is hidden. After ten smooth seconds it can return
+up to three times per connection. If decoding also stops, reconnect the iPhone. To turn it off, unplug the iPhone and choose **Off**. From 0.6.18 on it is there with the car's CarPlay program `0F5D5C05` too; that has not been tried in a car yet.
 
 Good to know:
 
@@ -153,8 +153,8 @@ Good to know:
   connected, and that is the upright one of full view.
 * In the small view a tap only leads to full view. Touches are passed on to the iPhone in full view only: on the home screen the head
   unit takes swipes for itself too, and turns its pages with them (tried in 0.1.2, and taken back).
-* Opened without an iPhone, the app waits on the home screen. If the iPhone comes within two minutes, it goes to full view by
-  itself. After that CarPlay starts in the tile.
+* The app goes to full view by itself when it is opened, and when an iPhone connects while its tile is open. After the home button
+  it stays in the tile.
 * If CarPlay fills only the middle of the screen, the iPhone still has the car's own size. Unplug it and connect it again. If it
   stays small, do step 1 again.
 * **Use CarPlay only in this app while it runs.** The car's own CarPlay view can stay black meanwhile.

@@ -3,8 +3,8 @@
 // The window covers all 768 x 1024 pixels, see-through; carplay-core/example/shell.cpp sets the properties below. 748 x 856 of it are the app's in
 // full view. The core draws the iPhone's picture over this page.
 //
-// Opening the app is all there is to do: with an iPhone connected it asks for full view by itself, once for each opening. After the home button
-// the lower part of CarPlay goes on in the app's place on the home screen; a tap there leads back to full view.
+// Opening the app is all there is to do: it asks for full view by itself, and so it does when an iPhone connects while the app is open on the home
+// screen. After the home button the lower part of CarPlay goes on in the app's place there; a tap on it leads back to full view.
 // Only the first start is different: it asks once whether the map is wanted on the driver display, as nobody would find that otherwise.
 //
 // On an IHU 3.0 (`under`) the picture lies under this page and only in full view. So the page is see-through there, the tile leads to full view, and
@@ -63,28 +63,47 @@ Item {
 
     // ---- by itself: CarPlay in the tile and in full view, and the way from one to the other ----
     property bool fresh: true                     // not in full view since the app was opened
-    property bool opening: false                  // just opened: goes to full view as soon as an iPhone is there
+    property bool opening: false                  // on its way to full view by itself
+    property int asks: 0                          // how often the unit has been asked for that
     property int was: 0                           // layoutState before this one
     property bool returning: false                // the car took full view away for the camera or a call, and has put the app on the home screen after it
     onLayoutStateChanged: {
         returning = layoutState === 3 && was === 4 && lent > 0
         was = layoutState
-        if (returning) { if (lent === 2) goBack.restart(); else stays.restart() }
+        stays.stop()
+        if (returning) { if (lent === 2) open(); else if (!justLent.running) stays.restart() }
         if (layoutState === 2) { fresh = true; opening = false }
-        else if (layoutState === 3) { if (fresh && !opening) { opening = true; patience.restart(); if (car === 2 || car === 1 && waits) goFull.restart() } }
-        else if (layoutState === 4) { fresh = false; opening = false }
+        else if (layoutState === 3) { if (fresh) open() }
+        else { opening = false; if (layoutState === 4) fresh = false }
     }
     onShownChanged: if (shown) goLive.restart(); else { goLive.stop(); command(2, 0) }
     onCarChanged: {
-        if (opening && (car === 2 || car === 1 && waits)) goFull.restart()      // `setup` may be a moment behind here
         if (car !== 2) return
         steps = false                             // the iPhone has just come: that was the last step
         if (shown) goLive.restart()
+        if (layoutState === 3) open()             // as the car's own page does it
     }
-    Timer { id: patience; interval: 120000; onTriggered: plane.opening = false }      // an iPhone that comes much later does not take the screen
-    Timer { id: goFull; interval: 400; onTriggered: if (plane.opening && plane.layoutState === 3 && (plane.car === 2 || plane.setup)) plane.toFull() }      // the unit is still moving the tile
-    onLentChanged: if (lent === 2 && returning) goBack.restart()      // whichever comes last
-    Timer { id: goBack; interval: 400; onTriggered: if (plane.returning && plane.layoutState === 3) plane.toFull() }
+    function open() { opening = true; returning = false; asks = 0; goFull.interval = 400; goFull.restart() }      // the unit is still moving the tile
+    Timer {
+        id: goFull
+        onTriggered: {
+            if (!plane.opening || plane.layoutState !== 3) return
+            if (plane.lent === 1) return           // onLentChanged resumes this request
+            if (plane.asks >= 3) { plane.opening = false; return }
+            plane.asks++
+            plane.fullScreenAsked()
+            interval = 1500          // in the log of a car the unit was there within 0.3 seconds, 31 times of 31. If it is not, it is asked again
+            restart()
+        }
+    }
+    onLentChanged: {
+        if (lent === 1) justLent.restart()
+        else if (layoutState === 3) {
+            if (lent === 2 && returning) open()
+            else if (opening && !goFull.running) { goFull.interval = 400; goFull.restart() }
+        }
+    }
+    Timer { id: justLent; interval: 2500 }        // the unit leaves full view by itself 1.3 to 2 seconds after a message has come. Later than this it was the home button
     Timer { id: stays; interval: 1500; onTriggered: if (plane.lent === 1) plane.returning = false }      // home was pressed during a call: it stays there
     Timer { id: goLive; interval: 500; onTriggered: if (plane.shown && plane.live < 1 && !plane.waits) plane.show() }
     Timer { id: asked; interval: 1000 }           // until the answer is here, there is no button to press
@@ -122,7 +141,7 @@ Item {
     property string dimSays: {
         if (dim === 6) return "Map skipped for this adapter. If CarPlay looks wrong, reconnect it. Other devices can still show a map."
         if (dim === -6) return "Screens mixed up. Map off for all devices. Reconnect the adapter for CarPlay. Turn the map on again to retry."
-        if (dim === -5) return "It was turned off, as CarPlay fell behind. It is tried again when the iPhone connects."
+        if (dim === -5) return "CarPlay fell behind. The map may return after 10 smooth seconds. If it stays off, reconnect the iPhone."
         if (dim === -4) return "No decoder could be had for it."
         if (dim === -3) return "This car has another CarPlay program. There is no map for it yet."
         if (dim === -2) return "The car's CarPlay program is out of reach."
