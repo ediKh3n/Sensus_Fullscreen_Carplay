@@ -28,12 +28,12 @@ Item {
     property int size: 0                          // 0: the car's own, 1: full once the iPhone is unplugged, 2: full
     property int live: 0                          // 0: no, 1: the iPhone is asked, 2: its picture is there, 3: it connects once more for the full size (an IHU 3.0), below 0: why it ended
     property int pictureHeight: 0                 // of the iPhone's picture while it is on the screen
-    property int dim: 0                           // the iPhone's map on the driver display: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 it is asked, 4 it sends none, 5 there; below 0: why not (DIM_ in carplay_core.h)
+    property int dim: 0                           // the iPhone's map on the driver display: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 it is asked, 4 it sends none, 5 there, 6 skipped for this adapter; below 0: why not (DIM_ in carplay_core.h)
     property int dimRate: 0                       // pictures a second that were chosen, 0: never
     property int dimChip: 0                       // 1: the car's video chip decodes the map, 0: the processor
     property int route: 0                         // who guides a route: 0 nobody, 1 the iPhone, 2 the car's own navigation, which ends the iPhone's
     property int pinch: 0                         // two fingers on CarPlay: 0 off, 1 waits for the iPhone, 2 it has to be connected again, 3 on; -1: not on this unit, -2: not with this iPhone (PINCH_ in carplay_core.h)
-    property int lent: 0                          // 1: the reversing camera, a call or a dark screen has the screen, 2: for three seconds after that
+    property int lent: 0                          // 1: the camera, a call, a dark screen or a message has the screen, 2: for three seconds afterwards (one for messages)
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 0 ends it; 3: a finger comes down on it; 4: the map on the driver display, 30 or 60 a second, 0 off; 5: 1 the video chip decodes it, 0 the processor; 6: 2 or 1 fingers
     property bool large: size === 1 || size === 2 // what is wanted
@@ -101,17 +101,19 @@ Item {
         return "The iPhone is connected."
     }
 
-    // 60 a second, decoded by the processor: in the car an iPhone sent about half of what it was asked for, and the video chip is CarPlay's.
+    // Keep the saved 60 preference. The core caps the map at 30 fps on 3.2 and 15 on 3.0, leaving the video chip for CarPlay.
     // 0.3.0 let one choose; what was chosen there is changed once. If the processor's decoder ends the app, the core takes the video chip by itself.
     function dimBest() { command(5, 0); command(4, 60) }
     onDimRateChanged: if (dimRate === 30 && dim === 1) dimBest()
     onDimChanged: {
         if (dimRate === 30 && dim === 1) dimBest()
-        if (dim === -1) command(5, 1)             // it was on and did no good: not asked about at the next start
+        if (dim === -1 || dim === -6) { answered = true; command(5, 1) }             // it was on and did no good: not asked about at the next start
     }
 
     // The iPhone learns of the map when it connects, so it is chosen while CarPlay is not on the screen.
     property string dimSays: {
+        if (dim === 6) return "Map skipped for this adapter. If CarPlay looks wrong, reconnect it. Other devices can still show a map."
+        if (dim === -6) return "The adapter mixed up the screens. The map is off for all devices. Reconnect the adapter."
         if (dim === -5) return "It was turned off, as CarPlay fell behind. It is tried again when the iPhone connects."
         if (dim === -4) return "No decoder could be had for it."
         if (dim === -3) return "This car has another CarPlay program. There is no map for it yet."
@@ -211,7 +213,7 @@ Item {
                 objectName: "dimPart"
                 width: parent.width
                 name: "dim"; label: "Map on the driver display"; says: plane.dimSays
-                on: plane.dim > 0 || plane.dim < -3
+                on: plane.dim > 0 || plane.dim === -4 || plane.dim === -5
                 onChosen: if (yes) plane.dimBest(); else plane.dimOff()
             }
             Choice {

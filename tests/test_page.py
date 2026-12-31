@@ -11,7 +11,7 @@ import traceback
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 from PySide6.QtCore import QPoint, Qt, QUrl, qInstallMessageHandler  # noqa: E402
-from PySide6.QtGui import QGuiApplication  # noqa: E402
+from PySide6.QtGui import QFont, QGuiApplication  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -34,6 +34,7 @@ def check(what, ok, seen=""):
 
 
 app = QGuiApplication(sys.argv[:1])
+if sys.platform == "darwin": app.setFont(QFont("Helvetica"))  # Qt offscreen defaults to an unavailable "Sans Serif" on macOS
 qInstallMessageHandler(lambda kind, where, text: warnings.append(text))
 view = QQuickView()
 view.setResizeMode(QQuickView.SizeRootObjectToView)
@@ -128,7 +129,7 @@ check("until that is there, it leads on", says() == "One question before the fir
 place(4); wait(700); look("first, question"); check("then it asks", shown("ask") and not shown("steps") and not shown("dimPart") and not says() and not button()); did("and nothing goes on by itself")
 tell(car=2); wait(1700); did("not with an iPhone either"); check("it still asks", shown("ask")); full.clear()
 place(3); wait(1200); did("home without an answer: it waits"); check("and leads back", shown("toDim")); tap("toDim"); asked("to the question", 1); place(4); check("which is there", shown("ask"))
-tap("askYes"); did("yes: the processor, and 60 a second", (5, 0), (4, 60)); tell(dimRate=60, dim=2); look("first, steps"); check("what is left to do", shown("steps") and not shown("ask") and "Unplug" in part("step2").property("text"))
+tap("askYes"); did("yes: the processor and the saved 60 preference", (5, 0), (4, 60)); tell(dimRate=60, dim=2); look("first, steps"); check("what is left to do", shown("steps") and not shown("ask") and "Unplug" in part("step2").property("text"))
 wait(1700); did("CarPlay waits for that")
 place(2); commands.clear(); place(3); wait(600); asked("back from the car's settings: full view again", 1); place(4); check("with the steps", shown("steps")); did("and nothing asked for")
 tell(car=1, dim=1); look("first, unplugged"); check("now it is to be connected", part("step2").property("text").endswith("Connect the iPhone.")); tell(car=2); wait(700); did("it comes: CarPlay by itself", (2, 1)); check("and the steps are gone", not shown("steps"))
@@ -171,10 +172,16 @@ place(3); wait(1100); look("tile, ended"); check("the same in the tile", button(
 tell(live=0, car=1, size=2); wait(1000); look("no iPhone"); check("no iPhone", says() == "Connect the iPhone." and not button(), (says(), button()))
 check("in the tile there is a way to the driver display's map", shown("toDim") and not shown("dimPart") and part("toDim").property("label") == "Map and two fingers"); full.clear(); commands.clear(); tap("toDim"); asked("it leads to full view", 1); did("and does nothing else")
 place(4); look("map, off"); check("there it can be turned on, and is off", shown("dimPart") and part("dim0").property("on") and not part("dim1").property("on") and not shown("toDim"))
-tap("dim1"); check("on: the processor, and 60 a second", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dim=1); look("map, on"); check("that is said", part("dim1").property("on") and not part("dim0").property("on") and "connect the iPhone" in part("dimSays").property("text"))
+tap("dim1"); check("on: the processor and the saved 60 preference", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dim=1); look("map, on"); check("that is said", part("dim1").property("on") and not part("dim0").property("on") and "connect the iPhone" in part("dimSays").property("text"))
 tell(dim=0, dimRate=0, dimChip=1); commands.clear(); tell(dim=1, dimRate=30); check("what 0.3.0 let one choose is changed once", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dimChip=0)
 tell(route=2); look("map, the car guides"); check("a route in the car's own navigation: said what to do", "Cancel it" in part("dimSays").property("text")); tell(route=1); check("not for one of the iPhone's", "Cancel" not in part("dimSays").property("text"))
-for dim in (-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5): tell(dim=dim); look("map %d" % dim)
+for dim in range(-6, 7):
+    commands.clear(); tell(dim=dim); look("map %d" % dim)
+    enabled = dim > 0 or dim in (-4, -5)
+    check("map %d reflects the saved choice" % dim, part("dim1").property("on") == enabled and part("dim0").property("on") != enabled and not root.property("unasked"))
+    did("only permanent automatic shutdown is remembered", *([(5, 1)] if dim in (-6, -1) else []))
+    if dim == -6: check("mixed screens: off for everyone", "off for all devices" in root.property("dimSays"))
+    if dim == 6: check("skipped only for this adapter", "skipped for this adapter" in root.property("dimSays"))
 tell(dim=-5); check("turned off for this connection only: the choice stays", part("dim1").property("on"))
 tell(dim=-3); check("not to be had: off", part("dim0").property("on"))
 tell(dim=1); commands.clear(); tap("dim0"); did("off again, and remembered as an answer", (5, 1), (4, 0)); tell(dim=0, dimRate=0, dimChip=1); check("and that is said", part("dim0").property("on"))
