@@ -55,7 +55,15 @@ This is experimental: it can stutter, or stop CarPlay.
 
 **What the map shows** (version 0.8.3 and later) lets you choose the map, the turns or both, where the next turn sits, the border around it, the time of arrival and the zoom. These are made for Apple Maps. Google Maps may ignore all but the zoom, and Waze has no zoom.
 
-Not every wireless adapter passes the map on. If yours doesn't, try a cable.
+Not every wireless adapter passes the map on. These were tried, on an **IHU 3.2 only**, and need version 0.6.17 or later:
+
+| Wireless adapter | Map on the driver display |
+|---|---|
+| Carlinkit Mini Ultra 3, firmware 26060818.7115.2 | Works, in a 2019 XC60 |
+| Ottocast Mini Cube 3.0 | Works, as another owner told us |
+| XUDA 2025 | Doesn't work: leave the map off |
+
+If yours doesn't pass it on, try a cable. If CarPlay hardly loads with your adapter, unplug it and turn the map off.
 
 ### Two fingers on CarPlay
 
