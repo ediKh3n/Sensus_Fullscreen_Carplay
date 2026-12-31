@@ -11,7 +11,7 @@ import traceback
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 from PySide6.QtCore import QPoint, Qt, QUrl, qInstallMessageHandler  # noqa: E402
-from PySide6.QtGui import QGuiApplication  # noqa: E402
+from PySide6.QtGui import QFont, QGuiApplication  # noqa: E402
 from PySide6.QtQuick import QQuickItem, QQuickView  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -34,6 +34,7 @@ def check(what, ok, seen=""):
 
 
 app = QGuiApplication(sys.argv[:1])
+if sys.platform == "darwin": app.setFont(QFont("Helvetica"))  # Qt offscreen defaults to an unavailable "Sans Serif" on macOS
 qInstallMessageHandler(lambda kind, where, text: warnings.append(text))
 view = QQuickView()
 view.setResizeMode(QQuickView.SizeRootObjectToView)
@@ -74,11 +75,21 @@ def look(name):
     def walk(item):
         if not item.isVisible():
             return
+        if item.property("now") is not None:  # Pick: measure its title and each button separately
+            for c in item.childItems():
+                walk(c)
+            return
         text = item.property("text")
         if text or item.property("label"):
             r = item.mapRectToScene(item.boundingRect())
             r.setWidth(min(r.width(), item.property("contentWidth") or r.width()))
             check("%s: inside: %s" % (name, text or item.property("label")), inside.contains(r) and not item.property("truncated"), r)
+            if item.property("label") and root.property("looking"):
+                caption = next(c for c in item.childItems() if c.property("text"))
+                check("%s: %s fits its button" % (name, item.objectName()), r.contains(caption.mapRectToScene(caption.boundingRect())) and
+                      not caption.property("truncated") and r.height() >= 68, r)
+            if text and root.property("looking"):
+                check("%s: %s fits its text area" % (name, text), item.property("contentHeight") <= item.height() and item.property("contentWidth") <= item.width(), r)
             areas.append((r, text or item.property("label")))
         if not item.property("label"):
             for c in item.childItems():
@@ -128,7 +139,7 @@ check("until that is there, it leads on", says() == "One question before the fir
 place(4); wait(700); look("first, question"); check("then it asks", shown("ask") and not shown("steps") and not shown("dimPart") and not says() and not button()); did("and nothing goes on by itself")
 tell(car=2); wait(1700); did("not with an iPhone either"); check("it still asks", shown("ask")); full.clear()
 place(3); wait(1200); did("home without an answer: it waits"); check("and leads back", shown("toDim")); tap("toDim"); asked("to the question", 1); place(4); check("which is there", shown("ask"))
-tap("askYes"); did("yes: the processor, and 60 a second", (5, 0), (4, 60)); tell(dimRate=60, dim=2); look("first, steps"); check("what is left to do", shown("steps") and not shown("ask") and "Unplug" in part("step2").property("text"))
+tap("askYes"); did("yes: the processor and the saved 60 preference", (5, 0), (4, 60)); tell(dimRate=60, dim=2); look("first, steps"); check("what is left to do", shown("steps") and not shown("ask") and "Unplug" in part("step2").property("text"))
 wait(1700); did("CarPlay waits for that")
 place(2); commands.clear(); place(3); wait(600); asked("back from the car's settings: full view again", 1); place(4); check("with the steps", shown("steps")); did("and nothing asked for")
 tell(car=1, dim=1); look("first, unplugged"); check("now it is to be connected", part("step2").property("text").endswith("Connect the iPhone.")); tell(car=2); wait(700); did("it comes: CarPlay by itself", (2, 1)); check("and the steps are gone", not shown("steps"))
@@ -171,10 +182,19 @@ place(3); wait(1100); look("tile, ended"); check("the same in the tile", button(
 tell(live=0, car=1, size=2); wait(1000); look("no iPhone"); check("no iPhone", says() == "Connect the iPhone." and not button(), (says(), button()))
 check("in the tile there is a way to the driver display's map", shown("toDim") and not shown("dimPart") and part("toDim").property("label") == "Map and two fingers"); full.clear(); commands.clear(); tap("toDim"); asked("it leads to full view", 1); did("and does nothing else")
 place(4); look("map, off"); check("there it can be turned on, and is off", shown("dimPart") and part("dim0").property("on") and not part("dim1").property("on") and not shown("toDim"))
-tap("dim1"); check("on: the processor, and 60 a second", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dim=1); look("map, on"); check("that is said", part("dim1").property("on") and not part("dim0").property("on") and "connect the iPhone" in part("dimSays").property("text"))
+tap("dim1"); check("on: the processor and the saved 60 preference", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dim=1); look("map, on"); check("that is said", part("dim1").property("on") and not part("dim0").property("on") and "connect the iPhone" in part("dimSays").property("text"))
 tell(dim=0, dimRate=0, dimChip=1); commands.clear(); tell(dim=1, dimRate=30); check("what 0.3.0 let one choose is changed once", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dimChip=0)
 tell(route=2); look("map, the car guides"); check("a route in the car's own navigation: said what to do", "Cancel it" in part("dimSays").property("text")); tell(route=1); check("not for one of the iPhone's", "Cancel" not in part("dimSays").property("text"))
-for dim in (-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5): tell(dim=dim); look("map %d" % dim)
+for dim in range(-6, 7):
+    commands.clear(); tell(dim=dim); look("map %d" % dim)
+    enabled = dim > 0 or dim in (-4, -5)
+    check("map %d reflects the saved choice" % dim, part("dim1").property("on") == enabled and part("dim0").property("on") != enabled and not root.property("unasked"))
+    did("only permanent automatic shutdown is remembered", *([(5, 1)] if dim in (-6, -1) else []))
+    if dim == -6:
+        note = part("dimSays").property("text")
+        check("mixed screens: off for everyone", "off for all devices" in note, note)
+        check("mixed screens: reconnect for CarPlay and turn the map back on to retry", "Reconnect the adapter for CarPlay" in note and "Turn the map on again to retry" in note, note)
+    if dim == 6: check("skipped only for this adapter", "skipped for this adapter" in root.property("dimSays"))
 tell(dim=-5); check("turned off for this connection only: the choice stays", part("dim1").property("on"))
 tell(dim=-3); check("not to be had: off", part("dim0").property("on"))
 tell(dim=1); commands.clear(); tap("dim0"); did("off again, and remembered as an answer", (5, 1), (4, 0)); tell(dim=0, dimRate=0, dimChip=1); check("and that is said", part("dim0").property("on"))
@@ -188,6 +208,38 @@ tell(car=1, live=0); wait(1100); commands.clear(); full.clear()
 dim_, rate_ = root.property("dim"), root.property("dimRate")
 tell(dim=0); check("without the map there is nothing to choose for it", not shown("toLook")); tell(dim=1, dimRate=60); commands.clear(); look("map look, the way there"); tap("toLook"); look("map look")
 check("its page is there alone", shown("look") and not shown("dimPart") and not says() and part("show0").property("on") and part("card0").property("on") and part("zoomSays").property("text") == "0" and part("border0").property("on"))
+for level, label in enumerate(("1x", "1.1x", "1.2x", "1.25x")):
+    key = "scale%d" % level
+    check(label + " is available", shown(key) and part(key).property("label") == label)
+    tap(key); did(label + " selected", (12, level)); tell(dimScale=level)
+    check("only " + label + " is selected", [i for i in range(4) if part("scale%d" % i).property("on")] == [level])
+    look("map scale " + label)
+def bounds(name):
+    item = part(name)
+    return item.mapRectToScene(item.boundingRect())
+for name, title, prop, command in (("speed", "Speed limit", "dimSpeed", 13), ("lane", "Lane guidance", "dimLane", 14)):
+    keys = [name + str(i) for i in range(3)]
+    check(title + " defaults to Auto", root.property(prop) == 0 and part(keys[0]).property("on") and
+          part(keys[0]).parentItem().parentItem().property("label") == title and [part(k).property("label") for k in keys] == ["Auto", "On", "Off"])
+    for level in (1, 2, 0):
+        tap(keys[level]); did(title + " selected", (command, level)); tell(**{prop: level})
+        check(title + " reflects only the chosen option", [part(k).property("on") for k in keys] == [i == level for i in range(3)])
+
+for under in (0, 1):
+    for mode, label in enumerate(("map and turns", "map only", "turns only")):
+        name = ("3.0 " if under else "3.2 ") + label
+        tell(under=under, mapShow=mode, mapZoom=-5, dimSpeed=mode, dimLane=2-mode)
+        look(name)
+        box = bounds("box")
+        check(name + ": all settings fit with Done below the note", (box.width(), box.height()) == (748, 856) and box.contains(bounds("look")) and
+              shown("lookNote") and shown("lookDone") and bounds("lookNote").bottom() < bounds("lookDone").top() and
+              "Reconnect" in part("lookNote").property("text"), bounds("look"))
+        for group, count, visible in (("show", 3, True), ("card", 4, mode == 0), ("scale", 4, not under), ("border", 3, True),
+                                      ("arrival", 2, True), ("speed", 3, True), ("lane", 3, True)):
+            check(name + ": " + group, all(shown(group + str(i)) == visible for i in range(count)))
+        check(name + ": zoom", all(shown(k) == (mode != 2) for k in ("closer", "further", "zoomSays")))
+        tap("lookDone"); check(name + ": Done returns to settings", shown("toLook") and not shown("look")); tap("toLook")
+tell(under=0, mapShow=0, mapZoom=0, dimScale=0, dimSpeed=0, dimLane=0)
 tap("show1"); tap("card2"); tap("arrival1"); tap("border2"); tap("closer"); tap("further"); did("each choice is told", (7, 1), (8, 2), (9, 1), (11, 2), (10, 1), (10, -1))
 tell(mapShow=1, mapArrival=1, mapZoom=-5); look("map look, map only"); check("the map alone has no turn to place", not shown("card0") and part("arrival1").property("on") and part("zoomSays").property("text") == "\u22125")
 tap("further"); did("no further than five"); tell(mapZoom=1); check("one step", part("zoomSays").property("text") == "+1"); tell(mapSize=1); check("the thinner border is on", part("border1").property("on") and not part("border0").property("on"))
