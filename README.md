@@ -42,7 +42,7 @@ After that, just open the app.
 
 ## Settings
 
-Unplug the iPhone and open the app. From the tile, tap **Map and two fingers**. Changes take effect when you connect the iPhone again.
+Unplug the iPhone and open the app. If it is in its tile, tap **Map and two fingers** there. Changes take effect when you connect the iPhone again.
 
 <a id="the-map-on-the-driver-display-experiment"></a>
 ### Map on the driver display
@@ -97,12 +97,14 @@ The file is in `build/usb/`. `AA` is its version in letters: the car skips lette
 To run the tests on a PC:
 
 ```sh
-pip install PySide6 "unicorn>=2"
+pip install "unicorn>=2"
 python carplay-core/build.py --app .
 python carplay-core/build.py --app . --fake30
 python tests/test_page.py
 python tests/unit.py
 ```
+
+`test_page.py` runs the page in the car's own Qt 5.1.0. It needs Linux with `g++`, `7z` and `Xvfb`, and downloads 166 MB the first time. The packages are named in [tests.yml](.github/workflows/tests.yml).
 
 This repository holds the app's pages and settings. The CarPlay part is [CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), which explains [how it works](https://github.com/nis057489/Sensus-CarPlay-Core/blob/main/docs/how-it-works.md).
 
