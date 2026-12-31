@@ -3,8 +3,9 @@
 // The window covers all 768 x 1024 pixels, see-through; carplay-core/example/shell.cpp sets the properties below. 748 x 856 of it are the app's in
 // full view. The core draws the iPhone's picture over this page.
 //
-// Opening the app is all there is to do: it asks for full view by itself, and so it does when an iPhone connects while the app is open on the home
-// screen. After the home button the lower part of CarPlay goes on in the app's place there; a tap on it leads back to full view.
+// Opening the app is all there is to do: it asks for full view by itself, and so it does when the first iPhone since then connects while the app is
+// open on the home screen. After the home button the lower part of CarPlay goes on in the app's place there; a tap on it leads back to full view, and
+// an iPhone or a wireless adapter that only comes back does not.
 // Only the first start is different: it asks once whether the map is wanted on the driver display, as nobody would find that otherwise.
 //
 // On an IHU 3.0 (`under`) the picture lies under this page and only in full view. So the page is see-through there, the tile leads to full view, and
@@ -62,38 +63,41 @@ Item {
     property bool fresh: true                     // not in full view since the app was opened
     property bool opening: false                  // on its way to full view by itself
     property int asks: 0                          // how often the unit has been asked for that
+    property bool met: false                      // an iPhone has been there since the app was opened
     property int was: 0                           // layoutState before this one
     property bool returning: false                // the car took full view away for the camera or a call, and has put the app on the home screen after it
     onLayoutStateChanged: {
         returning = layoutState === 3 && was === 4 && lent > 0
         was = layoutState
         if (returning) { if (lent === 2) goBack.restart(); else if (!justLent.running) stays.restart() }
-        if (layoutState === 2) { fresh = true; opening = false }
-        else if (layoutState === 3) { if (fresh) open() }
-        else if (layoutState === 4) { fresh = false; opening = false }
+        if (layoutState !== 3) opening = false
+        if (layoutState === 2) { fresh = true; met = false } else if (car === 2) met = true
+        if (layoutState === 4) fresh = false
+        else if (layoutState === 3 && fresh) open()
     }
     onShownChanged: if (shown) goLive.restart(); else { goLive.stop(); command(2, 0) }
     onCarChanged: {
         if (car !== 2) return
         steps = false                             // the iPhone has just come: that was the last step
         if (shown) goLive.restart()
-        if (layoutState === 3) open()             // as the car's own page does it
+        if (layoutState === 3 && (fresh || !met)) open()      // as the car's own page does it, but one that comes back leaves the home screen alone
+        if (layoutState !== 2) met = true
     }
     function open() { opening = true; asks = 0; goFull.interval = 400; goFull.restart() }      // the unit is still moving the tile
     Timer {
         id: goFull
         onTriggered: {
-            if (!plane.opening || plane.layoutState !== 3) return
-            var free = plane.lent !== 1           // the camera comes first
-            if (free && plane.asks >= 3) { plane.opening = false; return }
-            if (free) { plane.asks++; plane.fullScreenAsked() }
-            interval = free ? 1500 : 400          // in the log of a car the unit was there within 0.3 seconds, 31 times of 31. If it is not, it is asked again
-            restart()
+            if (!plane.opening || plane.lent === 1) return      // the camera comes first: onLentChanged goes on with it
+            if (plane.asks >= 3) { plane.opening = false; return }
+            plane.asks++; plane.returning = false; plane.fullScreenAsked()
+            interval = 1500; restart()            // in the log of a car the unit was there within 0.3 seconds, 31 times of 31. If it is not, it is asked again
         }
     }
     onLentChanged: {
-        if (lent === 1) justLent.restart()
-        if (lent === 2 && returning) goBack.restart()      // whichever comes last
+        if (lent === 1) { justLent.restart(); return }
+        if (opening && !goFull.running) { goFull.interval = 400; goFull.restart() }
+        if (lent === 0) returning = false
+        else if (returning) goBack.restart()      // whichever comes last
     }
     Timer { id: justLent; interval: 2500 }        // the unit leaves full view by itself 1.3 to 2 seconds after a message has come. Later than this it was the home button
     Timer { id: goBack; interval: 400; onTriggered: if (plane.returning && plane.layoutState === 3 && plane.lent !== 1) plane.toFull() }
