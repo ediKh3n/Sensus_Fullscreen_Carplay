@@ -19,7 +19,7 @@ Apple CarPlay in full view on Volvo's Sensus head unit: 748 × 856 pixels instea
 * A Volvo with an **IHU 3.0, 3.1 or 3.2** and CarPlay enabled.
 * **Lysview uninstalled.** Only one of the two can run.
 
-If the app says it doesn't know your car's CarPlay program, [open an issue](https://github.com/nis057489/Sensus_Fullscreen_Carplay/issues) with the number it shows and your IHU version.
+If the app says it doesn't know your car's CarPlay program, [open an issue](https://github.com/nis057489/Sensus_Fullscreen_Carplay/issues) with the line of numbers it shows, or a photo of it, and your IHU version.
 
 ## Install
 
@@ -42,7 +42,15 @@ After that, just open the app.
 
 ## Settings
 
-Unplug the iPhone and open the app. From the tile, tap **Map and two fingers**. Changes take effect when you connect the iPhone again.
+Unplug the iPhone and open the app. If it is in its tile, tap **Map and two fingers** there. Changes take effect when you connect the iPhone again.
+
+### Language
+
+CarPlay Full is in English, German, Polish and Chinese. It follows the language chosen in Homebrew under **Settings > Language**, or else the one the car reports. Corrections and new languages are welcome: see [translating](docs/translating.md).
+
+| Deutsch | Polski | 简体中文 | 繁體中文 |
+|---|---|---|---|
+| ![The settings in German](docs/settings-de.png) | ![The settings in Polish](docs/settings-pl.png) | ![The settings in Simplified Chinese](docs/settings-zh-Hans.png) | ![The settings in Traditional Chinese](docs/settings-zh-Hant.png) |
 
 <a id="the-map-on-the-driver-display-experiment"></a>
 ### Map on the driver display
@@ -105,12 +113,16 @@ The file is in `build/usb/`. `AA` is its version in letters: the car skips lette
 To run the tests on a PC:
 
 ```sh
-pip install PySide6 "unicorn>=2"
+pip install "unicorn>=2"
 python carplay-core/build.py --app .
 python carplay-core/build.py --app . --fake30
+python tools/translations.py
+python tests/test_languages.py
 python tests/test_page.py
 python tests/unit.py
 ```
+
+`test_page.py` runs the page in the car's own Qt 5.1.0. It needs Linux with `g++`, `7z` and `Xvfb`, and downloads 166 MB the first time. The packages are named in [tests.yml](.github/workflows/tests.yml).
 
 This repository holds the app's pages and settings. The CarPlay part is [CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), which explains [how it works](https://github.com/nis057489/Sensus-CarPlay-Core/blob/main/docs/how-it-works.md).
 
