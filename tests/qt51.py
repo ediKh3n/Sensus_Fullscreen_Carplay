@@ -134,3 +134,82 @@ class Page:
         self.program.wait()
         self.screen.terminate()
         self.screen.wait()
+
+
+if sys.platform == "darwin":
+    # The Linux Qt 5.1 binaries cannot run on macOS. Exercise the same page
+    # and signals offscreen, using the same Item interface as page51.cpp.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    os.environ.setdefault("QML_XHR_ALLOW_FILE_READ", "1")
+    from PySide6.QtCore import QLocale, QPoint, QPointF, Qt, QUrl, qInstallMessageHandler, qVersion
+    from PySide6.QtGui import QColor, QFont, QGuiApplication
+    from PySide6.QtQuick import QQuickView
+    from PySide6.QtTest import QTest
+
+    def find(among, name):
+        if among.objectName() == name:
+            return among
+        for child in among.childItems():
+            found = find(child, name)
+            if found is not None:
+                return found
+
+    def tree(item):
+        r = item.mapRectToScene(item.boundingRect())
+        result = {name: item.property(name) for name in ("text", "label", "size", "contentWidth", "contentHeight", "truncated") if item.property(name) is not None}
+        result["rect"] = r.getRect()
+        result["children"] = [tree(child) for child in item.childItems() if child.isVisible()]
+        return result
+
+    class MacPage(Page):
+        def __init__(self, qml):
+            self.commands, self.full, self.warnings, self.items = [], [], [], {}
+            QLocale.setDefault(QLocale.c())
+            self.app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
+            self.app.setFont(QFont("Helvetica"))
+            self.previous = qInstallMessageHandler(lambda kind, where, text: self.warnings.append(text))
+            self.view = QQuickView()
+            self.view.setResizeMode(QQuickView.SizeRootObjectToView)
+            self.view.resize(768, 1024)
+            self.view.setSource(QUrl.fromLocalFile(qml))
+            self.root = self.view.rootObject()
+            if self.root is None:
+                raise RuntimeError(self.warnings)
+            self.root.command.connect(lambda what, value: self.commands.append((what, value)))
+            self.root.fullScreenAsked.connect(lambda: self.full.append(1))
+            self.view.show()
+
+        def ask(self, what, **more):
+            item = more.get("item", self.root)
+            if what == "find": return find(item, more["name"])
+            if what == "get":
+                value = item.property(more["name"])
+                return value.name(QColor.HexArgb) if isinstance(value, QColor) else value
+            if what == "visible": return item.isVisible()
+            if what == "tree": return tree(item)
+            if what == "set":
+                for name, value in more["values"]:
+                    if not item.setProperty(name, value):
+                        raise RuntimeError("the page does not take " + name)
+                return
+            if what == "wait": return QTest.qWait(more["ms"])
+            if what == "middle":
+                p = item.mapToScene(QPointF(int(item.width() / 2), int(item.height() / 2)))
+                return int(p.x()), int(p.y())
+            if what in ("press", "release", "click"):
+                args = self.view, Qt.LeftButton, Qt.NoModifier, QPoint(more["x"], more["y"])
+                if what != "release": QTest.mousePress(*args)
+                if what != "press": QTest.mouseRelease(*args)
+                return
+            if what == "grab": return self.view.grabWindow().save(more["file"])
+            if what == "pixel": return self.view.grabWindow().pixelColor(more["x"], more["y"]).name()
+            if what == "behind": return self.view.setColor(QColor(more["color"]))
+            if what == "version": return qVersion()
+            raise ValueError(what)
+
+        def close(self):
+            self.view.close()
+            qInstallMessageHandler(self.previous)
+
+    Page = MacPage

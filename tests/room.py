@@ -8,13 +8,17 @@ def room(box):
 
     def walk(item, key):
         text, (l, t, wide, high) = item.get("text"), item["rect"]
-        if "size" in item: key = item["rect"]          # only a button (Key) has that: its text has to be inside it
+        if "size" in item:                             # Key: check the entire tap target too
+            key = item["rect"]
+            if high < 60 or l < x or t < y or l + wide > x + w or t + high > y + h:
+                wrong.append("button '%s' is too small or outside: %s" % (item.get("label"), key))
         if text:
             r, b = l + min(wide, item["contentWidth"] or wide), t + max(high, item["contentHeight"])
             if l < x or t < y or r > x + w or b > y + h or item.get("truncated"): wrong.append("'%s' is not inside: %s" % (text, (l, t, r, b)))
             if item["contentWidth"] > wide + 1: wrong.append("'%s' is wider than its place" % text)
             if key and (l < key[0] + 4 or r > key[0] + key[2] - 4): wrong.append("'%s' is too wide for its button" % text)
-            areas.append((l, t, r, b, text))
+            if key and (t < key[1] or b > key[1] + key[3]): wrong.append("'%s' is too tall for its button" % text)
+            areas.append((key[0], key[1], key[0] + key[2], key[1] + key[3], text) if key else (l, t, r, b, text))
         for child in item["children"]: walk(child, key)
     walk(box, None)
     for i, a in enumerate(areas):

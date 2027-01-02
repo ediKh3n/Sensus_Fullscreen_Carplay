@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Drives the packaged page the way carplay-core/example/shell.cpp does on the unit, in the Qt that the unit has: 5.1.0, see qt51.py.
+"""Drives the packaged page the way carplay-core/example/shell.cpp does on the unit, using Qt 5.1 on Linux or PySide6 on macOS.
 
   python carplay-core/build.py --app . && python tests/test_page.py [folder for screenshots]
 
 carplay-core/tests/test_unit.py runs the program itself."""
+import json
 import os
 import sys
 
@@ -38,7 +39,9 @@ def place(state):
 
 def look(name):
     """a screenshot, and whether every visible text has its place"""
-    wrong = room(part("box").tree())[1]
+    box = part("box").tree()
+    if page.get("looking"): check(name + ": full view is 748 x 856", tuple(box["rect"][2:]) == (748, 856), box["rect"])
+    wrong = room(box)[1]
     check("%s: every text has its place" % name, not wrong, wrong)
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
@@ -123,8 +126,12 @@ place(4); look("map, off"); check("there it can be turned on, and is off", shown
 tap("dimSwitch"); check("on: the processor, and 60 a second", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dim=1); look("map, on"); check("that is said", part("dimSwitch").property("on") and "connect the iPhone" in part("dimSays").property("text"))
 tell(dim=0, dimRate=0, dimChip=1); commands.clear(); tell(dim=1, dimRate=30); check("what 0.3.0 let one choose is changed once", commands == [(5, 0), (4, 60)], commands); commands.clear(); tell(dimRate=60, dimChip=0)
 tell(route=2); look("map, the car guides"); check("a route in the car's own navigation: said what to do", "Cancel it" in part("dimSays").property("text")); tell(route=1); check("not for one of the iPhone's", "Cancel" not in part("dimSays").property("text"))
-for dim in (-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5): tell(dim=dim); look("map %d" % dim)
-tell(dim=-5); check("turned off for this connection only: the choice stays", part("dimSwitch").property("on"))
+for dim in (-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6): tell(dim=dim); look("map %d" % dim)
+check("skipped for this adapter only", part("dimSwitch").property("on") and "skipped for this adapter" in page.get("dimSays"))
+commands.clear(); tell(dim=-6); did("a mix-up is remembered as off", (5, 1))
+check("mixed screens: off for all, with a way to retry", not part("dimSwitch").property("on") and not shown("toLook") and "Screens mixed up" in page.get("dimSays"))
+tap("dimSwitch"); did("the switch retries the map", (5, 0), (4, 60))
+tell(dim=-5); check("temporarily hidden: the choice stays", part("dimSwitch").property("on"))
 tell(dim=-3); check("not to be had: off", not part("dimSwitch").property("on"))
 tell(dim=1); commands.clear(); tap("dimSwitch"); did("off again, and remembered as an answer", (5, 1), (4, 0)); tell(dim=0, dimRate=0, dimChip=1); check("and that is said", not part("dimSwitch").property("on"))
 check("two fingers: beside it, and off", shown("pinchPart") and not part("pinchSwitch").property("on") and "Zooming works" in part("pinchSays").property("text"))
@@ -137,6 +144,36 @@ tell(car=1, live=0); wait(1100); commands.clear(); full.clear()
 dim_, rate_ = page.get("dim"), page.get("dimRate")
 tell(dim=0); check("without the map there is nothing to choose for it", not shown("toLook")); tell(dim=1, dimRate=60); commands.clear(); look("map look, the way there"); tap("toLook"); look("map look")
 check("its page is there alone", shown("look") and not shown("dimPart") and not says() and part("show0").property("on") and part("card0").property("on") and part("zoomSays").property("text") == "0" and part("border0").property("on"))
+for name, key, command, labels in (("scale", "dimScale", 12, ("1x", "1.1x", "1.2x", "1.25x")),
+                                  ("speed", "dimSpeed", 13, ("Auto", "On", "Off")),
+                                  ("lane", "dimLane", 14, ("Auto", "On", "Off"))):
+    for index, label in enumerate(labels):
+        button_name = name + str(index)
+        check(name + " " + label, shown(button_name) and part(button_name).property("label") == label)
+        tap(button_name); did("the choice reaches the shell", (command, index))
+        tell(**{key: index})
+        check("only " + label + " is selected", [i for i in range(len(labels)) if part(name + str(i)).property("on")] == [index])
+for under in (1, 0):
+    for mode in (2, 1, 0):
+        tell(under=under, mapShow=mode)
+        name = "map look, %s, mode %d" % ("3.0" if under else "3.2", mode)
+        check(name + ": choices", shown("scale0") == (not under) and shown("speed0") and shown("lane0") and shown("card0") == (mode == 0) and shown("closer") == (mode != 2))
+        look(name)
+# Exercise each packaged dictionary in the same usable rectangle, including
+# the scale and replug text. test_languages.py also checks Homebrew selection.
+for filename in sorted(os.listdir(os.path.join(PKG, "qml", "lang"))):
+    with open(os.path.join(PKG, "qml", "lang", filename), encoding="utf-8") as source:
+        language = json.load(source)
+    tell(dictionary=language)
+    for under in (0, 1):
+        for mode in (0, 1, 2):
+            tell(under=under, mapShow=mode)
+            look("%s, map look %d, under %d" % (language["id"], mode, under))
+    if language["id"].startswith("zh-"):
+        texts = room(part("box").tree())[0]
+        for label in ("Speed limit", "Lane guidance", "Auto", "On", "Off"):
+            check(language["id"] + ": " + label, language["words"][label] in texts, texts)
+tell(dictionary=None, under=0, mapShow=0, dimScale=0, dimSpeed=0, dimLane=0)
 tap("show1"); tap("card2"); tap("arrival1"); tap("border2"); tap("closer"); tap("further"); did("each choice is told", (7, 1), (8, 2), (9, 1), (11, 2), (10, 1), (10, -1))
 tell(mapShow=1, mapArrival=1, mapZoom=-5); look("map look, map only"); check("the map alone has no turn to place", not shown("card0") and part("arrival1").property("on") and part("zoomSays").property("text") == "\u22125")
 tap("further"); did("no further than five"); tell(mapZoom=1); check("one step", part("zoomSays").property("text") == "+1"); tell(mapSize=1); check("the thinner border is on", part("border1").property("on") and not part("border0").property("on"))

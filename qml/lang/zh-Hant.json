@@ -91,6 +91,22 @@
   "Continue": "繼續",
   "Map and two fingers": "地圖和雙指操作",
   "For the full size, unplug the iPhone and connect it again.": "要使用全尺寸，請中斷 iPhone 連接後重新連接。",
-  "If it stays small, restart the screen without the iPhone.": "如果畫面仍然較小，請在未連接 iPhone 的情況下重新啟動螢幕。"
+  "If it stays small, restart the screen without the iPhone.": "如果畫面仍然較小，請在未連接 iPhone 的情況下重新啟動螢幕。",
+  "Scale": "算繪倍率",
+  "Speed limit": "速限提示",
+  "Lane guidance": "車道指引",
+  "Auto": "自動",
+  "On": "開啟",
+  "Off": "關閉",
+  "Reconnect the iPhone to change scale or border.": "變更算繪倍率或邊框後，重新連接 iPhone 即可生效。",
+  "Reconnect the iPhone to change the border.": "變更邊框後，重新連接 iPhone 即可生效。",
+  "A thinner border makes text smaller. No reboot needed.": "邊框越細，文字越小。無須重新啟動車機。",
+  "Map skipped for this adapter. Reconnect it if CarPlay looks wrong.": "僅此轉接器停用儀表地圖。若 CarPlay 顯示異常，請重新連接轉接器。",
+  "Screens mixed up. Reconnect the adapter. Turn the map back on to retry.": "轉接器混淆了兩個螢幕，已關閉儀表地圖。請重新連接轉接器，再開啟地圖重試。",
+  "The map may return after 10 seconds of smooth playback. If it stays off, reconnect the iPhone.": "畫面連續順暢 10 秒後，儀表地圖可能自動恢復。若未恢復，請重新連接 iPhone。",
+  "1x": "1×",
+  "1.1x": "1.1×",
+  "1.2x": "1.2×",
+  "1.25x": "1.25×"
  }
 }

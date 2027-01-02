@@ -9,15 +9,15 @@ Column {
     property variant names: []
     property int now: 0
     signal chosen(int which)
-    spacing: 8
-    Text { text: tr(pick.label); color: T.text; font.pixelSize: 28 }
+    spacing: 4
+    Text { text: tr(pick.label); color: T.text; font.pixelSize: 26 }
     Row {
         spacing: 12
         Repeater {
             model: pick.names
             Key {
                 objectName: pick.name + index
-                width: (pick.width - 12 * (pick.names.length - 1)) / pick.names.length; height: 72; size: 26
+                width: (pick.width - 12 * (pick.names.length - 1)) / pick.names.length; height: 68; size: 25
                 on: pick.now === index
                 label: modelData
                 onTapped: pick.chosen(index)
